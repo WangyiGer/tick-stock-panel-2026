@@ -19,6 +19,8 @@
 > **本仓库基于 [shy3130/tick-stock-panel](https://github.com/shy3130/tick-stock-panel)（MIT）二次开发。**
 > 本分支新增 `/fusion` 监控联动页、`stock_monitor` 只读融合接口、ESLint/CI 质量门禁与依赖安全升级；完整实现说明见 **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)**。
 > ⚠️ 下方 Docker / Release 说明沿用上游，官方镜像与安装包不包含本分支改动；本分支请用 [start-tsp.ps1](./start-tsp.ps1) 从源码启动。
+>
+> 🗺️ **先看全景**：打开 [交互式技术架构图](./docs/工作台技术架构图.html)（LangGraph 风格节点—连线图，点击节点看大白话说明）或 [静态预览图](./docs/工作台技术架构图.png)，一眼看懂启动链路、技术栈与数据流；完整项目说明见本地总目录的 `README.md`。
 
 `策略` · `回测` · `监控` · `因子挖掘` · `AI 助手` · `Polars` · `React`
 

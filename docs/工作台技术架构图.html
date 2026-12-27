@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TSP 量化工作台 · 技术架构图</title>
+<style>
+  :root{
+    --bg:#070b14;
+    --panel:#0d1526;
+    --panel-2:#111c32;
+    --line:#1e2e4a;
+    --ink:#eef4ff;
+    --muted:#96a8c7;
+    --faint:#657896;
+    --blue:#60a5fa;
+    --cyan:#22d3ee;
+    --green:#34d399;
+    --amber:#fbbf24;
+    --violet:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(37,99,235,.18), transparent 62%),
+      radial-gradient(820px 480px at 88% 0%, rgba(20,184,166,.12), transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Inter","Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .page{max-width:1520px;margin:0 auto;padding:26px 26px 34px}
+
+  /* ---------- Header ---------- */
+  .hero{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:11px;color:var(--cyan);font-size:11.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+  .brand-mark{display:grid;grid-template-columns:repeat(2,7px);gap:3px}
+  .brand-mark i{display:block;width:7px;height:7px;border-radius:2px;background:var(--cyan)}
+  .brand-mark i:nth-child(2){background:var(--blue)}
+  .brand-mark i:nth-child(3){background:var(--amber)}
+  .brand-mark i:nth-child(4){background:var(--green)}
+  h1{font-size:clamp(26px,2.5vw,36px);line-height:1.14;margin:10px 0 9px;letter-spacing:-.015em}
+  h1 span{color:#8fd8ff}
+  .subtitle{margin:0;color:var(--muted);font-size:14px;line-height:1.7;max-width:860px}
+  .subtitle b{color:#dbeafe;font-weight:600}
+  .hero-side{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;padding-top:16px;max-width:520px}
+  .pill{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid var(--line);border-radius:999px;background:rgba(13,21,38,.72);color:#c8d7ee;font-size:11.5px;white-space:nowrap}
+  .pill.ready{border-color:rgba(52,211,153,.35);color:#9ff2d2;background:rgba(16,185,129,.09)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px rgba(52,211,153,.75)}
+  .howto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}
+  .howto-item{display:flex;gap:11px;align-items:flex-start;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,rgba(17,28,50,.78),rgba(10,17,31,.6))}
+  .howto-num{flex:0 0 auto;width:23px;height:23px;border-radius:50%;display:grid;place-items:center;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.3);color:#8be9ff;font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace}
+  .howto-item b{display:block;font-size:13px;margin-bottom:2px;color:#e5efff}
+  .howto-item small{display:block;color:var(--muted);font-size:11.5px;line-height:1.5}
+
+  /* ---------- Diagram shell ---------- */
+  .diagram-shell{margin-top:16px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(180deg,rgba(15,24,43,.94),rgba(8,13,24,.96));box-shadow:0 28px 70px rgba(0,0,0,.34);overflow:hidden}
+  .diagram-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid rgba(30,46,74,.75);background:rgba(11,18,33,.68)}
+  .legend{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+  .legend-title{color:#dce8fb;font-weight:600;margin-right:2px}
+  .legend-item{display:inline-flex;align-items:center;gap:6px}
+  .swatch{width:9px;height:9px;border-radius:3px;display:inline-block}
+  .zoom{display:flex;align-items:center;gap:6px}
+  .zoom button{appearance:none;border:1px solid var(--line);background:#0f1a2f;color:#cfe0f8;border-radius:8px;padding:5px 9px;font:600 11.5px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;cursor:pointer;transition:all .15s}
+  .zoom button:hover{border-color:#405d8c;background:#14223b;color:white}
+  .zoom-label{min-width:46px;text-align:center;color:var(--faint);font:11px/1 ui-monospace,SFMono-Regular,Menlo,monospace}
+  .viewport{position:relative;overflow:auto;padding:8px 0 6px;background:
+    radial-gradient(circle at 1px 1px, rgba(72,103,154,.18) 1px, transparent 1.4px) 0 0/26px 26px,
+    linear-gradient(180deg,#080e1b 0%,#070c17 100%)}
+  .stage-wrap{position:relative;margin:0 auto}
+  .stage{position:absolute;left:0;top:0;width:1480px;height:780px;transform-origin:0 0}
+  .edges{position:absolute;inset:0;width:1480px;height:780px;z-index:1;overflow:visible;pointer-events:none}
+  .edge{fill:none;stroke:#355783;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:all .22s ease}
+  .edge.hot{stroke:#67e8f9;stroke-width:2.6;filter:drop-shadow(0 0 4px rgba(34,211,238,.65))}
+  .edge.dim{opacity:.34}
+  .edge-label{font-family:"Microsoft YaHei UI","PingFang SC",sans-serif;font-size:10.5px;font-weight:600;fill:#91a9cd;paint-order:stroke;stroke:#080e1b;stroke-width:4.5px;stroke-linejoin:round;letter-spacing:.01em;transition:opacity .2s}
+  .edge-label.hot{fill:#a5f3fc}
+  .edge-label.dim{opacity:.46}
+
+  /* ---------- Nodes ---------- */
+  .node{
+    position:absolute;z-index:2;display:flex;flex-direction:column;
+    border:1px solid #263b60;border-radius:14px;overflow:hidden;cursor:pointer;
+    background:linear-gradient(155deg,#13203a 0%,#0d172b 74%);
+    box-shadow:0 12px 26px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.035);
+    padding:12px 14px 11px 17px;
+    transition:transform .18s ease, box-shadow .22s ease, opacity .22s ease, border-color .22s ease, filter .22s ease;
+    outline:none;
+  }
+  .node::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--lang);box-shadow:0 0 16px color-mix(in srgb,var(--lang) 55%, transparent)}
+  .node::after{content:"";position:absolute;right:-30px;top:-40px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--lang) 15%, transparent),transparent 68%);pointer-events:none}
+  .node:hover,.node:focus-visible{transform:translateY(-2px);border-color:#436699}
+  .node.active{border-color:var(--lang);box-shadow:0 0 0 1px var(--lang),0 0 28px color-mix(in srgb,var(--lang) 22%, transparent),0 14px 28px rgba(0,0,0,.35)}
+  .node.dim{opacity:.62;filter:saturate(.8)}
+  .lang-entry{--lang:var(--amber)}
+  .lang-python{--lang:var(--blue)}
+  .lang-ui{--lang:var(--cyan)}
+  .lang-data{--lang:var(--green)}
+  .node-top{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+  .node-num{font:700 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--lang);letter-spacing:.08em}
+  .node-kind{font-size:9.5px;font-weight:700;letter-spacing:.12em;color:#7f95b8;text-transform:uppercase}
+  .node-title{font-size:17px;line-height:1.25;font-weight:700;color:#f2f7ff;letter-spacing:.005em;margin-bottom:4px}
+  .node-desc{font-size:11.5px;line-height:1.52;color:#a7b9d6;margin-bottom:8px}
+  .node-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto}
+  .tag{display:inline-flex;align-items:center;padding:2px 6px;border-radius:5px;border:1px solid color-mix(in srgb,var(--lang) 26%, transparent);background:color-mix(in srgb,var(--lang) 9%, transparent);color:color-mix(in srgb,var(--lang) 72%, white);font-size:9.5px;font-weight:600;line-height:1.45;white-space:nowrap}
+  .node-foot{margin-top:7px;font:9.5px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:#5e7494;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .node.active .node-title{color:white}
+
+  /* ---------- Lower panels ---------- */
+  .lower{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(330px,.65fr);gap:14px;margin-top:14px}
+  .card{border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,rgba(15,24,43,.88),rgba(9,15,28,.9));padding:17px 18px;min-width:0}
+  .eyebrow{display:flex;align-items:center;gap:8px;color:#6f87aa;font-size:10.5px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;margin-bottom:5px}
+  .eyebrow .selected-id{display:inline-flex;align-items:center;padding:2px 6px;border-radius:5px;background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.3);color:#93c5fd;font:700 10px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0}
+  .detail-title{font-size:21px;margin:0 0 7px;letter-spacing:-.01em}
+  .plain-text{font-size:13.5px;line-height:1.72;color:#c8d7ed;margin:0 0 13px;max-width:880px}
+  .plain-text b{color:#f0f7ff}
+  .detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px}
+  .detail-item{border:1px solid rgba(38,59,96,.65);border-radius:10px;padding:9px 11px;background:rgba(8,14,26,.48)}
+  .detail-item label{display:block;color:#6f87aa;font-size:10px;font-weight:700;letter-spacing:.09em;margin-bottom:4px;text-transform:uppercase}
+  .detail-item p{margin:0;color:#cddcf2;font-size:12px;line-height:1.58}
+  .detail-item code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;color:#a8c7ef}
+  .hint-line{margin-top:10px;color:#657d9f;font-size:11px;display:flex;align-items:center;gap:6px}
+  .hint-line kbd{border:1px solid #334b72;border-bottom-width:2px;border-radius:4px;padding:1px 5px;background:#0f1b31;color:#a8bedf;font:10px ui-monospace,monospace}
+
+  .stack-card h3{font-size:14px;margin:0 0 3px;color:#ecf5ff}
+  .stack-card .small{color:#768cae;font-size:11px;line-height:1.5;margin:0 0 12px}
+  .lang-row{display:grid;grid-template-columns:108px minmax(0,1fr) 70px;gap:9px;align-items:center;margin-bottom:7px}
+  .lang-name{display:flex;align-items:center;gap:6px;color:#c9d8ed;font-size:11.5px;font-weight:600}
+  .lang-name i{width:8px;height:8px;border-radius:2px;display:inline-block}
+  .lang-track{height:6px;border-radius:99px;background:#0b1425;overflow:hidden;border:1px solid rgba(37,55,88,.65)}
+  .lang-fill{height:100%;border-radius:99px;opacity:.9}
+  .lang-count{text-align:right;color:#7289aa;font:10px/1 ui-monospace,SFMono-Regular,Menlo,monospace}
+  .stack-divider{height:1px;background:rgba(30,46,74,.8);margin:13px 0 11px}
+  .stack-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .stack-block{border:1px solid rgba(38,59,96,.6);border-radius:9px;padding:8px 9px;background:rgba(8,14,26,.42)}
+  .stack-block b{display:block;color:#90a9cd;font-size:10px;letter-spacing:.08em;margin-bottom:4px}
+  .stack-block span{display:block;color:#c5d4ea;font-size:11px;line-height:1.55}
+  .status-note{display:flex;align-items:flex-start;gap:8px;margin-top:12px;padding:8px 10px;border:1px solid rgba(52,211,153,.24);border-radius:9px;background:rgba(16,185,129,.06);color:#9dc9bb;font-size:11px;line-height:1.55}
+  .status-note .dot{margin-top:4px;flex:0 0 auto}
+  footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:13px;color:#566c8e;font-size:10.5px;line-height:1.6}
+  footer code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#7f97bc}
+
+  @media (max-width:1080px){
+    .lower{grid-template-columns:1fr}
+    .howto{grid-template-columns:1fr}
+    .hero-side{justify-content:flex-start;padding-top:0}
+  }
+  @media (max-width:640px){
+    .page{padding:16px 12px 24px}
+    .detail-grid,.stack-grid{grid-template-columns:1fr}
+    .lang-row{grid-template-columns:82px minmax(0,1fr) 66px}
+    .diagram-toolbar{padding:10px 12px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <div>
+      <div class="brand"><span class="brand-mark"><i></i><i></i><i></i><i></i></span>TSP QUANT WORKBENCH · ARCHITECTURE MAP</div>
+      <h1>TSP 量化工作台 · <span>技术架构图</span></h1>
+      <p class="subtitle">用一张 <b>LangGraph 风格的节点—连线图</b>，把整套软件拆成 9 个节点：<b>从左到右</b>依次是「怎么打开 → 怎么启动 → 谁在计算 → 数据存在哪里」。整套系统跑在你自己电脑上，不依赖云服务。</p>
+    </div>
+    <div class="hero-side">
+      <span class="pill ready"><i class="dot"></i>打包版自检通过</span>
+      <span class="pill">Python + TypeScript</span>
+      <span class="pill">本地自托管 · 127.0.0.1</span>
+      <span class="pill">v0.3.37 · 2026-12-27</span>
+    </div>
+  </header>
+
+  <div class="howto">
+    <div class="howto-item"><span class="howto-num">1</span><div><b>看左边：怎么打开</b><small>双击桌面「TSP 量化工作台」，启动器负责把一切准备好。</small></div></div>
+    <div class="howto-item"><span class="howto-num">2</span><div><b>看中间：谁在干活</b><small>前端只管展示，主后端管业务，内置台账服务管账户与选股。</small></div></div>
+    <div class="howto-item"><span class="howto-num">3</span><div><b>看右边：数据在哪</b><small>行情与回测存成 Parquet 文件，台账与资讯存成 SQLite 文件，全在本地硬盘。</small></div></div>
+  </div>
+
+  <section class="diagram-shell" aria-label="TSP 量化工作台技术架构图">
+    <div class="diagram-toolbar">
+      <div class="legend">
+        <span class="legend-title">图例</span>
+        <span class="legend-item"><i class="swatch" style="background:var(--amber)"></i>桌面入口</span>
+        <span class="legend-item"><i class="swatch" style="background:var(--cyan)"></i>界面（TypeScript / React）</span>
+        <span class="legend-item"><i class="swatch" style="background:var(--blue)"></i>后端服务与计算（Python）</span>
+        <span class="legend-item"><i class="swatch" style="background:var(--green)"></i>本地数据与存储</span>
+      </div>
+      <div class="zoom">
+        <button id="zoomOut" type="button" aria-label="缩小">−</button>
+        <span class="zoom-label" id="zoomLabel">100%</span>
+        <button id="zoomIn" type="button" aria-label="放大">+</button>
+        <button id="zoomFit" type="button">适应窗口</button>
+      </div>
+    </div>
+    <div class="viewport" id="viewport">
+      <div class="stage-wrap" id="stageWrap">
+        <div class="stage" id="stage">
+          <svg class="edges" id="edges" viewBox="0 0 1480 780" aria-hidden="true">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#4f78b0"></path>
+              </marker>
+              <marker id="arrowHot" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#8de9f7"></path>
+              </marker>
+            </defs>
+          </svg>
+          <div id="nodes"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="lower">
+    <div class="card">
+      <div class="eyebrow">点击任意节点查看说明 <span class="selected-id" id="selId">N04</span></div>
+      <h2 class="detail-title" id="selTitle">TSP 主后端</h2>
+      <p class="plain-text" id="selPlain"></p>
+      <div class="detail-grid">
+        <div class="detail-item"><label>上游输入</label><p id="selInput"></p></div>
+        <div class="detail-item"><label>下游去向</label><p id="selOutput"></p></div>
+        <div class="detail-item"><label>技术 / 语言</label><p id="selTech"></p></div>
+        <div class="detail-item"><label>关键位置 / 端口</label><p><code id="selKey"></code></p></div>
+      </div>
+      <div class="hint-line"><kbd>点击</kbd> 节点查看详情，当前节点及直接相连的链路会高亮；<kbd>拖动</kbd> 图下方滚动条或放大查看细节。</div>
+    </div>
+
+    <aside class="card stack-card">
+      <h3>技术栈与语言</h3>
+      <p class="small">按主要源码文件数量统计（Python / TypeScript / CSS，共 818 个文件；不含测试、依赖与构建产物）。</p>
+      <div class="lang-row"><div class="lang-name"><i style="background:var(--blue)"></i>Python</div><div class="lang-track"><div class="lang-fill" style="width:41.3%;background:var(--blue)"></div></div><div class="lang-count">338 · 41%</div></div>
+      <div class="lang-row"><div class="lang-name"><i style="background:var(--cyan)"></i>TypeScript / TSX</div><div class="lang-track"><div class="lang-fill" style="width:57.9%;background:var(--cyan)"></div></div><div class="lang-count">473 · 58%</div></div>
+      <div class="lang-row"><div class="lang-name"><i style="background:var(--violet)"></i>CSS</div><div class="lang-track"><div class="lang-fill" style="width:1%;background:var(--violet)"></div></div><div class="lang-count">7 · 1%</div></div>
+      <div class="stack-divider"></div>
+      <div class="stack-grid">
+        <div class="stack-block"><b>界面层 · TypeScript</b><span>React 18 · Vite 5 · Tailwind CSS · ECharts 6 · TanStack Query</span></div>
+        <div class="stack-block"><b>服务层 · Python 3.12</b><span>FastAPI · uvicorn · Pydantic 2 · SQLAlchemy 2 · APScheduler</span></div>
+        <div class="stack-block"><b>计算与数据</b><span>Polars 1.44 · DuckDB · PyArrow · numba · Parquet · SQLite</span></div>
+        <div class="stack-block"><b>桌面与脚本</b><span>PyInstaller 6 · pywebview 6 · WebView2 · PowerShell 7</span></div>
+      </div>
+      <div class="status-note"><i class="dot"></i><span>稳定性实测：<code>TSP.exe --self-test</code> 返回 <b>ok=true</b>，首页、总览接口、本地资讯、选股候选及内置台账服务均正常，退出后自动释放端口。演示台账为演示数据，非实盘。</span></div>
+    </aside>
+  </section>
+
+  <footer>
+    <span>图示风格：LangGraph-style node graph（本项目本身是 FastAPI + React 工程，不是 LangGraph 应用）。</span>
+    <span>项目根目录：<code>D:\WangyiGer\智能监控</code> · 配套阅读：<code>README.md</code> · <code>tick-stock-panel\docs\ARCHITECTURE.md</code></span>
+  </footer>
+</div>
+
+<script>
+/* ===== 节点数据：大白话说明 + 技术事实 ===== */
+const NODES = [
+  {
+    id:'n1', num:'01', kind:'用户入口', lang:'entry',
+    x:40,y:110,w:265,h:112,
+    title:'桌面快捷方式',
+    desc:'桌面上的「TSP 量化工作台」图标',
+    tags:['Windows 快捷方式','.lnk'],
+    foot:'desktop → release\\TSP 量化工作台\\TSP.exe',
+    plain:'你是从这里开始的。只需要双击桌面上的 <b>「TSP 量化工作台」</b> 图标，不需要记命令，也不用自己开命令行或手动启动几个服务。',
+    input:'用户双击桌面图标',
+    output:'把控制权交给桌面启动器（N02）',
+    tech:'Windows 快捷方式（.lnk）+ PyInstaller 打包的可执行文件',
+    key:'C:\\Users\\WYG\\Desktop\\TSP 量化工作台.lnk'
+  },
+  {
+    id:'n2', num:'02', kind:'总开关', lang:'entry',
+    x:40,y:315,w:265,h:136,
+    title:'桌面启动器',
+    desc:'负责把全部服务拉起来、关窗口时再收尾',
+    tags:['Python 3.12','pywebview','PyInstaller'],
+    foot:'backend/app/desktop.py · 单实例锁',
+    plain:'它像整套软件的<b>总开关</b>：先检查运行环境和端口，然后悄悄启动 TSP 主后端与内置台账服务，再打开桌面窗口并进入「工作台总览」。关闭窗口或异常退出时，会把这次拉起的服务一起收掉，不留后台残留。',
+    input:'桌面快捷方式启动 TSP.exe',
+    output:'拉起主后端（N04）、内置台账服务（N05），并打开工作台界面（N03）',
+    tech:'Python · pywebview 桌面窗口 · PyInstaller 6 打包 · WebView2 渲染',
+    key:'release\\TSP 量化工作台\\TSP.exe · backend/app/desktop.py · --self-test'
+  },
+  {
+    id:'n3', num:'03', kind:'界面层', lang:'ui',
+    x:400,y:88,w:310,h:158,
+    title:'工作台界面（前端）',
+    desc:'你看到的页面：总览 / 看板 / 选股 / 回测 / 监控 / AI 助手',
+    tags:['TypeScript 5','React 18','Vite 5','Tailwind','ECharts 6'],
+    foot:'frontend/src · 默认路由 /fusion',
+    plain:'这是你眼睛能看到的部分。打开后默认进入 <b>「工作台总览」</b>：上半屏看总权益、风险级别、市场环境和今日开仓结论，下半屏看选股与研判、策略健康度、交易计划和「本地资讯与公告」。其他页面（看板、选股、回测、因子、监控等）也都在这套界面里。',
+    input:'启动器打开窗口；用户在页面上点击、筛选、刷新',
+    output:'通过 HTTP 向后端要数据（JSON），把结果画成卡片、表格和图表',
+    tech:'TypeScript · React 18 · Vite 5 · Tailwind CSS 3 · ECharts 6 · TanStack Query · React Router',
+    key:'tick-stock-panel/frontend/src · /fusion（总览）· 开发端口 127.0.0.1:3011'
+  },
+  {
+    id:'n4', num:'04', kind:'业务大脑', lang:'python',
+    x:400,y:292,w:310,h:180,
+    title:'TSP 主后端',
+    desc:'接口、登录、选股、回测、监控、AI 助手都在这',
+    tags:['Python','FastAPI','uvicorn','Pydantic','APScheduler'],
+    foot:'127.0.0.1:3018 · backend/app/main.py',
+    plain:'这是整套系统的<b>业务大脑</b>。页面上每个按钮背后都找它要数据：它负责登录校验、行情查询、选股扫描、回测与因子计算、监控规则、AI 助手和开放接口，也负责把各个模块的结果整理成页面能读的 JSON。',
+    input:'前端请求（带登录态）；启动器拉起进程',
+    output:'返回 JSON / 图表数据给前端；调用计算内核和聚合器读取数据',
+    tech:'Python 3.12 · FastAPI · uvicorn · Pydantic 2 · APScheduler · 约 40 个路由模块',
+    key:'tick-stock-panel/backend/app · 127.0.0.1:3018 · /api/custom/stock-monitor/overview'
+  },
+  {
+    id:'n5', num:'05', kind:'内置服务', lang:'python',
+    x:400,y:548,w:310,h:152,
+    title:'内置台账服务',
+    desc:'原「智能监控」后台，现在随主程序自动启动',
+    tags:['Python','FastAPI','SQLAlchemy','SQLite'],
+    foot:'127.0.0.1:8000 · stock-monitor/backend/app',
+    plain:'原先独立的「智能监控」已经并进工作台，成为<b>内置台账服务</b>。它负责账户台账、持仓、选股候选、次日研判、模型研判、策略健康度、交易计划和风险预警；桌面启动器会自动把它一起拉起来，不需要你单独打开。',
+    input:'启动器拉起；读取并要求本地台账数据库',
+    output:'维护自己的 SQLite 台账库；为主工作台总览提供数据基础',
+    tech:'Python · FastAPI · SQLAlchemy 2 · SQLite（WAL）· APScheduler',
+    key:'stock-monitor/backend/app · 127.0.0.1:8000 · 只监听本机'
+  },
+  {
+    id:'n6', num:'06', kind:'融合桥', lang:'python',
+    x:790,y:292,w:300,h:170,
+    title:'工作台总览聚合器',
+    desc:'把主工作台与内置台账缝成一张总览页',
+    tags:['Python','FastAPI 路由','只读 SQLite'],
+    foot:'stock_monitor_fusion.py · 降级不拖垮整页',
+    plain:'它像一张<b>「汇总报表员」</b>：用户打开总览页时，它一次性去读账户、持仓、选股候选、次日研判、策略健康度、市场环境、策略与回测结果，再合并成一份总览数据返回前端。如果某个数据源暂时缺失，只会局部提示降级，不会让整页崩掉。',
+    input:'TSP 主后端转发的总览请求（GET /api/custom/stock-monitor/overview）',
+    output:'汇总后的 JSON：账户与风控、市场环境、策略回测、选股研判、本地资讯与公告',
+    tech:'Python · 自定义扩展路由 · SQLite 只读查询 · 本地资讯缓存聚合',
+    key:'tick-stock-panel/backend/app/custom/stock_monitor_fusion.py'
+  },
+  {
+    id:'n7', num:'07', kind:'计算内核', lang:'python',
+    x:790,y:548,w:300,h:152,
+    title:'计算与分析内核',
+    desc:'算指标、筛股票、跑回测、找因子的算术发动机',
+    tags:['Python','Polars 1.44','DuckDB','PyArrow','numba'],
+    foot:'backend/app/{backtest,strategy,indicators,factors}',
+    plain:'这是整套系统的<b>「算术发动机」</b>：把本地行情数据算成技术指标和买卖信号，再按策略铺成日期 × 股票的回测矩阵，统计收益、回撤和胜率。重任务有并发闸门，同一时间只让一个重活跑，避免把电脑压垮。',
+    input:'主后端调用；从本地数据仓读取行情、策略和回测配置',
+    output:'指标、选股结果、回测收益/回撤、因子检验结果',
+    tech:'Python · Polars 1.44（列式计算）· DuckDB（Parquet 查询）· PyArrow · numba（回测加速）· pandas（仅回测边界）',
+    key:'tick-stock-panel/backend/app/backtest、strategy、indicators、factors'
+  },
+  {
+    id:'n8', num:'08', kind:'数据仓', lang:'data',
+    x:1160,y:88,w:290,h:170,
+    title:'TSP 本地数据仓',
+    desc:'行情、策略、回测、市场环境，全在硬盘里的文件',
+    tags:['Parquet','DuckDB','Polars','JSON'],
+    foot:'tick-stock-panel/data/ · release\\...\\data',
+    plain:'主工作台的数据都存成<b>本地 Parquet 文件</b>，按「日线、增强指标、指数、策略、回测结果、市场环境」等目录分开存放，用 DuckDB / Polars 直接查。它不依赖外部数据库，也不上传云端；复制整个目录就能备份。',
+    input:'计算内核写回指标与回测结果；数据同步任务更新行情',
+    output:'为后端、计算内核和聚合器提供只读数据',
+    tech:'Parquet 列式文件 · DuckDB · Polars · JSON 配置；生成版本 + staging 机制保证读一致',
+    key:'tick-stock-panel/data/（包含 kline_daily、strategies、backtest_results、regime_history 等）'
+  },
+  {
+    id:'n9', num:'09', kind:'数据库', lang:'data',
+    x:1160,y:452,w:290,h:210,
+    title:'本地台账数据库',
+    desc:'账户、持仓、选股、研判、资讯与长历史研究数据',
+    tags:['SQLite','SQL','WAL','只读边界'],
+    foot:'stock-monitor/backend/data/ · release 用目录联接复用',
+    plain:'这里放的是<b>三个 SQLite 文件</b>：<code>stock_monitor.db</code> 存账户、持仓、交易计划、选股与研判；<code>real_market.db</code> 存最新行情快照、快讯与公告；<code>research_long.db</code> 存长历史研究行情。总览聚合器对它们只读查询，不复制、不改写。',
+    input:'内置台账服务维护台账；数据同步脚本写入行情快照与资讯',
+    output:'为总览聚合器提供账户、选股、研判、资讯等原始数据',
+    tech:'SQLite · SQL · WAL 模式；打包发布目录通过 Windows Junction 指向真实库，避免复制 1.9GB 数据',
+    key:'stock-monitor/backend/data/ · stock_monitor.db ≈ 680MB · real_market.db ≈ 5.6MB · research_long.db ≈ 52MB'
+  }
+];
+
+/* ===== 连线：LangGraph 风格有向边 ===== */
+const EDGES = [
+  {id:'e1', from:'n1', to:'n2', d:'M 172.5 222 L 172.5 306', label:'双击启动', lx:182, ly:273, anchor:'start'},
+  {id:'e2', from:'n2', to:'n3', d:'M 305 355 C 352 355, 352 167, 391 167', label:'打开窗口 /fusion', lx:318, ly:236, anchor:'start'},
+  {id:'e3', from:'n2', to:'n4', d:'M 305 383 L 391 383', label:'启动 :3018', lx:313, ly:374, anchor:'start'},
+  {id:'e4', from:'n2', to:'n5', d:'M 305 430 C 355 430, 345 608, 391 608', label:'拉起台账 :8000', lx:318, ly:552, anchor:'start'},
+  {id:'e5', from:'n3', to:'n4', d:'M 555 253 L 555 283', label:'HTTP / JSON', lx:566, ly:274, anchor:'start', both:true},
+  {id:'e6', from:'n4', to:'n6', d:'M 710 377 L 781 377', label:'总览接口', lx:750, ly:367, anchor:'middle'},
+  {id:'e7', from:'n4', to:'n7', d:'M 710 445 C 752 445, 748 620, 781 620', label:'计算 / 选股', lx:718, ly:535, anchor:'start'},
+  {id:'e8', from:'n6', to:'n9', d:'M 1090 410 C 1127 410, 1120 500, 1151 500', label:'只读 SQLite', lx:1098, ly:456, anchor:'start'},
+  {id:'e9', from:'n5', to:'n9', d:'M 710 640 L 752 640 L 752 730 L 1305 730 L 1305 671', label:'读写台账数据库（SQLite）', lx:1020, ly:722, anchor:'middle'},
+  {id:'e10', from:'n7', to:'n8', d:'M 1090 610 C 1126 610, 1118 262, 1228 262', label:'读取 Parquet', lx:1142, ly:346, anchor:'start'},
+  {id:'e11', from:'n6', to:'n8', d:'M 1090 350 C 1126 350, 1110 190, 1151 190', label:'读环境/策略', lx:1098, ly:286, anchor:'start'}
+];
+
+const nodeLayer = document.getElementById('nodes');
+const svg = document.getElementById('edges');
+const byId = Object.fromEntries(NODES.map(n => [n.id, n]));
+
+/* 渲染节点 */
+NODES.forEach(n => {
+  const el = document.createElement('article');
+  el.className = 'node lang-' + n.lang;
+  el.id = 'node-' + n.id;
+  el.dataset.id = n.id;
+  el.tabIndex = 0;
+  el.setAttribute('role', 'button');
+  el.setAttribute('aria-label', n.title + '：' + n.desc);
+  el.style.left = n.x + 'px';
+  el.style.top = n.y + 'px';
+  el.style.width = n.w + 'px';
+  el.style.height = n.h + 'px';
+  el.innerHTML =
+    '<div class="node-top"><span class="node-num">' + n.num + '</span><span class="node-kind">' + n.kind + '</span></div>' +
+    '<div class="node-title">' + n.title + '</div>' +
+    '<div class="node-desc">' + n.desc + '</div>' +
+    '<div class="node-tags">' + n.tags.map(t => '<span class="tag">' + t + '</span>').join('') + '</div>' +
+    '<div class="node-foot">' + n.foot + '</div>';
+  el.addEventListener('click', () => selectNode(n.id));
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectNode(n.id); } });
+  nodeLayer.appendChild(el);
+});
+
+/* 渲染连线 + 标签 */
+const edgeEls = new Map();
+const labelEls = new Map();
+EDGES.forEach(e => {
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('class', 'edge');
+  path.setAttribute('d', e.d);
+  path.setAttribute('marker-end', 'url(#arrow)');
+  if (e.both) path.setAttribute('marker-start', 'url(#arrowHot)');
+  svg.appendChild(path);
+  edgeEls.set(e.id, path);
+
+  const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  text.setAttribute('class', 'edge-label');
+  text.setAttribute('x', e.lx);
+  text.setAttribute('y', e.ly);
+  text.setAttribute('text-anchor', e.anchor || 'middle');
+  text.textContent = e.label;
+  svg.appendChild(text);
+  labelEls.set(e.id, text);
+});
+
+/* ===== 选中节点：高亮当前节点与直接相邻路径 ===== */
+let selectedId = 'n4';
+function selectNode(id) {
+  selectedId = id;
+  const neighbors = new Set([id]);
+  EDGES.forEach(e => { if (e.from === id) neighbors.add(e.to); if (e.to === id) neighbors.add(e.from); });
+
+  NODES.forEach(n => {
+    const el = document.getElementById('node-' + n.id);
+    el.classList.toggle('active', n.id === id);
+    el.classList.toggle('dim', n.id !== id && !neighbors.has(n.id));
+  });
+
+  EDGES.forEach(e => {
+    const hot = e.from === id || e.to === id;
+    const dim = !hot;
+    const path = edgeEls.get(e.id);
+    const label = labelEls.get(e.id);
+    path.classList.toggle('hot', hot);
+    path.classList.toggle('dim', dim);
+    path.setAttribute('marker-end', hot ? 'url(#arrowHot)' : 'url(#arrow)');
+    if (e.both) path.setAttribute('marker-start', hot ? 'url(#arrowHot)' : 'url(#arrow)');
+    label.classList.toggle('hot', hot);
+    label.classList.toggle('dim', dim);
+  });
+
+  const n = byId[id];
+  document.getElementById('selId').textContent = 'N' + n.num;
+  document.getElementById('selTitle').textContent = n.title;
+  document.getElementById('selPlain').innerHTML = n.plain;
+  document.getElementById('selInput').textContent = n.input;
+  document.getElementById('selOutput').textContent = n.output;
+  document.getElementById('selTech').textContent = n.tech;
+  document.getElementById('selKey').textContent = n.key;
+}
+
+/* ===== 缩放与自适应 ===== */
+const viewport = document.getElementById('viewport');
+const stageWrap = document.getElementById('stageWrap');
+const stage = document.getElementById('stage');
+const zoomLabel = document.getElementById('zoomLabel');
+let userZoom = 1;
+const BASE_W = 1480, BASE_H = 780;
+
+function layout() {
+  const avail = Math.max(320, viewport.clientWidth - 12);
+  const fit = Math.min(1.06, avail / BASE_W);
+  const s = fit * userZoom;
+  const w = Math.max(avail, BASE_W * s);
+  const h = BASE_H * s + 4;
+  stageWrap.style.width = w + 'px';
+  stageWrap.style.height = h + 'px';
+  const offset = Math.max(0, (w - BASE_W * s) / 2);
+  stage.style.transform = 'translate(' + offset + 'px, 2px) scale(' + s + ')';
+  zoomLabel.textContent = Math.round(s * 100) + '%';
+}
+document.getElementById('zoomIn').addEventListener('click', () => { userZoom = Math.min(2.2, userZoom + 0.15); layout(); });
+document.getElementById('zoomOut').addEventListener('click', () => { userZoom = Math.max(0.65, userZoom - 0.15); layout(); });
+document.getElementById('zoomFit').addEventListener('click', () => { userZoom = 1; layout(); viewport.scrollLeft = 0; });
+window.addEventListener('resize', layout);
+if (window.ResizeObserver) new ResizeObserver(layout).observe(viewport);
+
+/* 初始化 */
+selectNode('n4');
+layout();
+</script>
+</body>
+</html>
